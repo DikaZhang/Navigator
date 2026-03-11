@@ -28,6 +28,12 @@ const DEFAULT_SITES = [
   { name: 'Excalidraw', url: 'https://excalidraw.com', icon: '', emoji: '✏️', desc: '手绘风在线白板，快速绘制流程图', cat: '效率' },
 ];
 
+const PRESET_EMOJIS = [
+  '\uD83C\uDF10', '\uD83D\uDD25', '\u2B50', '\uD83D\uDCCD', '\uD83D\uDEE0', '\uD83C\uDFA8', '\uD83D\uDE80', '\uD83E\uDD16', '\uD83D\uDCDA', '\uD83D\uDCBB',
+  '\uD83D\uDCB0', '\uD83C\uDFAE', '\uD83D\uDCA1', '\uD83D\uDCF1', '\uD83C\uDFAC', '\uD83D\uDDA7', '\uD83D\uDCF8', '\u26A1', '\uD83C\uDF08', '\uD83C\uDF40',
+  '\uD83C\uDFE0', '\uD83D\uDEB2', '\uD83C\uDF54', '\u2615', '\uD83C\uDFE2', '\uD83C\uDFD7', '\uD83D\uDDF3', '\uD83D\uDCC1', '\uD83D\uDCDD', '\uD83D\uDED2'
+];
+
 // =============================================
 //  localStorage Keys
 // =============================================
@@ -35,6 +41,7 @@ const K_PUBLIC = 'nav-sites-public';
 const K_PRIVATE = 'nav-sites-private';
 const K_PRIV_CATS = 'nav-private-cats';
 const K_THEME = 'nav-theme';
+const K_CAT_ORDER = 'nav-cat-order';
 
 // =============================================
 //  应用状态
@@ -95,8 +102,55 @@ const Store = {
   hasPrivateData() { return !!localStorage.getItem(K_PRIVATE); },
   getAllVisible() { return S.isUnlocked ? [...S.publicSites, ...S.privateSites] : [...S.publicSites]; },
   getAllCats() {
-    const pub = [...new Set(S.publicSites.map(s => s.cat))];
-    return { pub, priv: this.getPrivateCats() };
+    const allPub = [...new Set(S.publicSites.map(s => s.cat))];
+    const saved = this.getCatOrder();
+    // 将和已保存顺序合并，朝未分类的侚在末尾
+    const ordered = [...saved.filter(c => allPub.includes(c)), ...allPub.filter(c => !saved.includes(c))];
+    return { pub: ordered, priv: this.getPrivateCats() };
+  },
+  getCatOrder() { try { return JSON.parse(localStorage.getItem(K_CAT_ORDER) || '[]'); } catch { return []; } },
+  saveCatOrder(order) { localStorage.setItem(K_CAT_ORDER, JSON.stringify(order)); },
+  syncCatOrder() {
+    // 将公开站点中有站点的分类同步到顺序表，但保留手动新建的空分类
+    const existing = [...new Set(S.publicSites.map(s => s.cat))];
+    const order = this.getCatOrder();
+    // 保留 order 中已有的条目（包括手动新建的空分类），再把有站点但不在 order 中的新分类追加
+    const next = [...order, ...existing.filter(c => !order.includes(c))];
+    this.saveCatOrder(next);
+  },
+  async renameCategory(oldName, newName) {
+    S.publicSites.forEach(s => { if (s.cat === oldName) s.cat = newName; });
+    if (S.isUnlocked) S.privateSites.forEach(s => { if (s.cat === oldName) s.cat = newName; });
+    const order = this.getCatOrder().map(c => c === oldName ? newName : c);
+    this.saveCatOrder(order);
+    this.savePublic();
+    if (S.isUnlocked) { this.syncPrivateCats(); await this.savePrivate(); }
+  },
+  async deleteCategory(catName, moveTo) {
+    if (moveTo) {
+      S.publicSites.forEach(s => { if (s.cat === catName) s.cat = moveTo; });
+      if (S.isUnlocked) S.privateSites.forEach(s => { if (s.cat === catName) s.cat = moveTo; });
+    } else {
+      S.publicSites = S.publicSites.filter(s => s.cat !== catName);
+      if (S.isUnlocked) S.privateSites = S.privateSites.filter(s => s.cat !== catName);
+    }
+    const order = this.getCatOrder().filter(c => c !== catName);
+    this.saveCatOrder(order);
+    this.savePublic();
+    if (S.isUnlocked) { this.syncPrivateCats(); await this.savePrivate(); }
+  },
+  reorderCategory(catName, dir) {
+    const order = this.getCatOrder();
+    const i = order.indexOf(catName);
+    if (i < 0) return;
+    const ni = dir === 'up' ? i - 1 : i + 1;
+    if (ni < 0 || ni >= order.length) return;
+    [order[i], order[ni]] = [order[ni], order[i]];
+    this.saveCatOrder(order);
+  },
+  addEmptyCategory(name) {
+    const order = this.getCatOrder();
+    if (!order.includes(name)) { order.push(name); this.saveCatOrder(order); }
   },
   syncPrivateCats() { this.savePrivateCats([...new Set(S.privateSites.map(s => s.cat))]); },
   async savePrivate() {
@@ -305,6 +359,7 @@ const Drawer = {
     document.querySelectorAll('.drawer-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab}`));
     if (tab === 'list') this.renderList();
     if (tab === 'form') this.renderForm(S.editingId);
+    if (tab === 'cats') this.renderCats();
     if (tab === 'security') this.renderSecurity();
   },
   renderList() {
@@ -358,7 +413,8 @@ const Drawer = {
     document.getElementById('formSubmit').textContent = isEdit ? '保存修改' : '添加';
     // 更新 datalist
     const { pub, priv } = Store.getAllCats();
-    document.getElementById('catDatalist').innerHTML = [...pub, ...priv].map(c => `<option value="${c}">`).join('');
+    const opts = [...pub, ...priv].map(c => `<option value="${c}">`).join('');
+    document.getElementById('catDatalist').innerHTML = opts + `<option value="➕ 新建分类 (直接打字输入)">`;
     if (isEdit) {
       const site = [...S.publicSites, ...S.privateSites].find(s => s.id === id);
       if (!site) return;
@@ -371,6 +427,40 @@ const Drawer = {
       document.getElementById('siteForm').reset();
       document.getElementById('formId').value = '';
     }
+    // 强制设置私密标签，避免 HTML 编码问题
+    const privLabel = document.querySelector('.toggle-label span');
+    if (privLabel) privLabel.innerHTML = '&#128274; 设为私密';
+
+    this.renderEmojiPicker();
+  },
+  renderEmojiPicker() {
+    const container = document.getElementById('emojiPicker');
+    if (!container) return;
+    const input = document.getElementById('formEmoji');
+    container.innerHTML = PRESET_EMOJIS.map(e => `<span class="emoji-item" title="点击选择">${e}</span>`).join('');
+
+    // 显示逻辑
+    input.onfocus = () => container.classList.add('show');
+
+    container.querySelectorAll('.emoji-item').forEach(item => {
+      item.onclick = (e) => {
+        e.stopPropagation(); // 防止触发 input 的 focus
+        input.value = item.textContent;
+        container.classList.remove('show');
+        showToast('已选择图标 ' + item.textContent, 'info');
+      };
+    });
+
+    // 点击外部关闭 — 移除旧监听器，避免重复累积
+    if (container._hidePickerHandler) {
+      document.removeEventListener('click', container._hidePickerHandler);
+    }
+    container._hidePickerHandler = (e) => {
+      if (!container.contains(e.target) && e.target !== input) {
+        container.classList.remove('show');
+      }
+    };
+    document.addEventListener('click', container._hidePickerHandler);
   },
   renderSecurity() {
     const box = document.getElementById('securityStatus');
@@ -434,6 +524,70 @@ const Drawer = {
       }
     });
   },
+  renderCats() {
+    const list = document.getElementById('catList');
+    list.innerHTML = '';
+    const allCats = Store.getCatOrder();
+    const privCats = Store.getPrivateCats();
+
+    if (!allCats.length && !privCats.length) {
+      list.innerHTML = '<p class="list-empty">暂无分类，添加站点时会自动创建</p>';
+      return;
+    }
+
+    // 渲染公开分类
+    if (allCats.length) {
+      const groupTitle = document.createElement('div');
+      groupTitle.className = 'manage-group-title';
+      groupTitle.textContent = '公开分类';
+      list.appendChild(groupTitle);
+      allCats.forEach((cat, i) => {
+        const count = S.publicSites.filter(s => s.cat === cat).length;
+        const item = document.createElement('div');
+        item.className = 'manage-item';
+        item.innerHTML = `
+          <div class="manage-item-icon">📂</div>
+          <div class="manage-item-info">
+            <div class="manage-item-name" id="catLabel-${i}">${cat}</div>
+            <div class="manage-item-url">${count} 个站点</div>
+          </div>
+          <div class="manage-item-actions">
+            <button class="mact-btn" data-cat-action="up"   data-cat="${cat}" title="上移">↑</button>
+            <button class="mact-btn" data-cat-action="down" data-cat="${cat}" title="下移">↓</button>
+            <button class="mact-btn" data-cat-action="rename" data-cat="${cat}" title="重命名">✏️</button>
+            <button class="mact-btn mact-del" data-cat-action="del" data-cat="${cat}" title="删除">🗑️</button>
+          </div>`;
+        list.appendChild(item);
+      });
+    }
+
+    // 渲染私密分类（只读，除非已解锁）
+    if (privCats.length) {
+      const groupTitle = document.createElement('div');
+      groupTitle.className = 'manage-group-title';
+      groupTitle.textContent = S.isUnlocked ? '私密分类（已解锁）' : '私密分类 🔒';
+      list.appendChild(groupTitle);
+      privCats.forEach(cat => {
+        const count = S.isUnlocked ? S.privateSites.filter(s => s.cat === cat).length : '?';
+        const item = document.createElement('div');
+        item.className = 'manage-item';
+        item.innerHTML = `
+          <div class="manage-item-icon">🔒</div>
+          <div class="manage-item-info">
+            <div class="manage-item-name">${cat}</div>
+            <div class="manage-item-url">${S.isUnlocked ? count + ' 个站点' : '需解锁后管理'}</div>
+          </div>
+          <div class="manage-item-actions">
+            ${S.isUnlocked
+            ? `<button class="mact-btn" data-cat-action="rename" data-cat="${cat}" data-priv="1" title="重命名">✏️</button>
+                 <button class="mact-btn mact-del" data-cat-action="del" data-cat="${cat}" data-priv="1" title="删除">🗑️</button>`
+            : `<button class="mact-btn" data-cat-action="unlock-first" title="需先解锁">🔒</button>`
+          }
+          </div>`;
+        list.appendChild(item);
+      });
+    }
+  },
 };
 
 // =============================================
@@ -445,6 +599,24 @@ function showDelModal(id, name) {
   document.getElementById('delBackdrop').classList.add('show');
 }
 function hideDelModal() { document.getElementById('delBackdrop').classList.remove('show'); S.pendingDelId = null; }
+
+// =============================================
+//  删除分类弹窗
+// =============================================
+let _pendingDelCat = null;
+function showDelCatModal(catName) {
+  _pendingDelCat = catName;
+  const { pub, priv } = Store.getAllCats();
+  const others = [...pub, ...priv].filter(c => c !== catName);
+  document.getElementById('delCatDesc').textContent = `确定要删除分类「${catName}」吗？`;
+  document.getElementById('delCatError').textContent = '';
+  const sel = document.getElementById('delCatMoveSelect');
+  sel.innerHTML = others.map(c => `<option value="${c}">${c}</option>`).join('');
+  document.getElementById('delCatMoveGroup').style.display = others.length ? '' : 'none';
+  document.getElementById('delCatMove').style.display = others.length ? '' : 'none';
+  document.getElementById('delCatBackdrop').classList.add('show');
+}
+function hideDelCatModal() { document.getElementById('delCatBackdrop').classList.remove('show'); _pendingDelCat = null; }
 
 // =============================================
 //  主题
@@ -506,10 +678,19 @@ function bindEvents() {
   // 管理按钮
   document.getElementById('manageBtn').addEventListener('click', () => Drawer.open('list'));
   document.getElementById('drawerClose').addEventListener('click', () => Drawer.close());
-  document.getElementById('overlay').addEventListener('click', () => { Drawer.close(); PwModal.hide(); hideDelModal(); });
+  document.getElementById('overlay').addEventListener('click', () => { Drawer.close(); PwModal.hide(); hideDelModal(); hideDelCatModal(); });
 
   // 抽屉标签切换
   document.querySelectorAll('.dtab').forEach(btn => btn.addEventListener('click', () => Drawer.switchTab(btn.dataset.tab)));
+
+  // 分类下拉特殊处理
+  document.getElementById('formCat').addEventListener('change', e => {
+    if (e.target.value === '➕ 新建分类 (直接打字输入)') {
+      e.target.value = '';
+      showToast('请直接打字输入新分类的名称', 'info');
+      setTimeout(() => e.target.focus(), 50);
+    }
+  });
 
   // 管理列表操作
   document.getElementById('manageList').addEventListener('click', async e => {
@@ -537,7 +718,8 @@ function bindEvents() {
     e.preventDefault();
     const name = document.getElementById('formName').value.trim();
     const url = document.getElementById('formUrl').value.trim();
-    const cat = document.getElementById('formCat').value.trim();
+    let cat = document.getElementById('formCat').value.trim();
+    if (cat === '➕ 新建分类 (直接打字输入)') cat = '';
     if (!name || !url || !cat) { showToast('请填写必填字段', 'error'); return; }
     const isPriv = document.getElementById('formPrivate').checked;
     if (isPriv && !Store.hasPrivateData()) {
@@ -576,6 +758,66 @@ function bindEvents() {
     showToast('已删除'); hideDelModal(); Drawer.renderList(); render();
   });
   document.getElementById('delCancel').addEventListener('click', hideDelModal);
+
+  // 分类列表操作
+  document.getElementById('catList').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-cat-action]');
+    if (!btn) return;
+    const { catAction } = btn.dataset; // e.target.dataset
+    const action = btn.dataset.catAction;
+    const cat = btn.dataset.cat;
+    const isPriv = btn.dataset.priv === '1';
+
+    if (action === 'up' || action === 'down') {
+      Store.reorderCategory(cat, action); Drawer.renderCats(); render();
+    } else if (action === 'rename') {
+      if (isPriv && !S.isUnlocked) { showToast('请先解锁私密内容', 'error'); return; }
+      const newName = prompt(`将「${cat}」重命名为：`, cat);
+      if (!newName || newName === cat) return;
+      const { pub, priv } = Store.getAllCats();
+      if ([...pub, ...priv].includes(newName)) { showToast('已存在同名分类', 'error'); return; }
+      await Store.renameCategory(cat, newName);
+      showToast(`已重命名为「${newName}」✅`); Drawer.renderCats(); render();
+    } else if (action === 'del') {
+      if (isPriv && !S.isUnlocked) { showToast('请先解锁私密内容', 'error'); return; }
+      showDelCatModal(cat);
+    } else if (action === 'unlock-first') {
+      Drawer._doUnlock(() => Drawer.renderCats());
+    }
+  });
+
+  // 新建空分类（通过内联输入框，不弹 prompt）
+  const doAddCat = () => {
+    const input = document.getElementById('newCatInput');
+    const name = input.value.trim();
+    if (!name) { showToast('请输入分类名称', 'error'); input.focus(); return; }
+    const { pub, priv } = Store.getAllCats();
+    if ([...pub, ...priv].includes(name)) { showToast('已存在同名分类', 'error'); return; }
+    Store.addEmptyCategory(name);
+    input.value = '';
+    showToast(`分类「${name}」已创建 ✅`); Drawer.renderCats();
+  };
+  document.getElementById('btnAddCat').addEventListener('click', doAddCat);
+  document.getElementById('newCatInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doAddCat(); } });
+
+  // 删除分类弹窗
+  document.getElementById('delCatCancel').addEventListener('click', hideDelCatModal);
+  document.getElementById('delCatMove').addEventListener('click', async () => {
+    if (!_pendingDelCat) return;
+    const moveTo = document.getElementById('delCatMoveSelect').value;
+    if (!moveTo) { document.getElementById('delCatError').textContent = '请选择目标分类'; return; }
+    await Store.deleteCategory(_pendingDelCat, moveTo);
+    showToast(`已迁移并删除「${_pendingDelCat}」✅`);
+    hideDelCatModal(); Drawer.renderCats(); Drawer.renderList(); render();
+  });
+  document.getElementById('delCatAll').addEventListener('click', async () => {
+    if (!_pendingDelCat) return;
+    const confirmed = confirm(`确定要删除「${_pendingDelCat}」及其下所有站点吗？此操作不可撤销！`);
+    if (!confirmed) return;
+    await Store.deleteCategory(_pendingDelCat, null);
+    showToast(`已删除分类「${_pendingDelCat}」及所有站点`);
+    hideDelCatModal(); Drawer.renderCats(); Drawer.renderList(); render();
+  });
 }
 
 // =============================================

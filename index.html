@@ -106,6 +106,7 @@
         <div class="drawer-tabs">
             <button class="dtab active" data-tab="list">📋 站点</button>
             <button class="dtab" data-tab="form">➕ 添加</button>
+            <button class="dtab" data-tab="cats">📂 分类</button>
             <button class="dtab" data-tab="security">🔒 私密</button>
         </div>
 
@@ -134,6 +135,7 @@
                     <div class="form-group" style="flex:1;min-width:0">
                         <label class="form-label">Emoji</label>
                         <input type="text" id="formEmoji" class="form-input" placeholder="🌐" maxlength="4" />
+                        <div id="emojiPicker" class="emoji-picker"></div>
                     </div>
                     <div class="form-group" style="flex:2;min-width:0">
                         <label class="form-label">Favicon URL（可选）</label>
@@ -146,14 +148,14 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">分类 <span class="req">*</span></label>
-                    <input type="text" id="formCat" class="form-input" placeholder="输入或选择分类" list="catDatalist" />
+                    <input type="text" id="formCat" class="form-input" placeholder="直接打字新建，或从下拉选择" list="catDatalist" />
                     <datalist id="catDatalist"></datalist>
                 </div>
                 <div class="form-group">
                     <label class="toggle-label">
-                        <span>� 设为私密</span>
+                        <span>&#128274; 设为私密</span>
                         <label class="toggle-switch">
-                            <input type="checkbox" id="formPrivate" />
+                            <input type="checkbox" id="formPrivate" class="toggle-input" />
                             <span class="toggle-slider"></span>
                         </label>
                     </label>
@@ -164,6 +166,17 @@
                     <button type="submit" class="btn-primary" id="formSubmit">添加</button>
                 </div>
             </form>
+        </div>
+
+        <!-- 分类管理 -->
+        <div class="drawer-panel" id="panel-cats">
+            <div class="panel-toolbar">
+                <div class="cat-add-row">
+                    <input type="text" id="newCatInput" class="form-input" placeholder="新分类名称…" />
+                    <button class="btn-primary" id="btnAddCat">➕ 新建</button>
+                </div>
+            </div>
+            <div class="manage-list" id="catList"></div>
         </div>
 
         <!-- 私密设置 -->
@@ -207,6 +220,25 @@
             <div class="modal-actions">
                 <button class="btn-secondary" id="delCancel">取消</button>
                 <button class="btn-danger" id="delConfirm">删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 删除分类弹窗 ========== -->
+    <div class="modal-backdrop" id="delCatBackdrop">
+        <div class="modal">
+            <div class="modal-icon">📂</div>
+            <h3 class="modal-title">删除分类</h3>
+            <p class="modal-desc" id="delCatDesc"></p>
+            <div class="form-group" id="delCatMoveGroup">
+                <label class="form-label">将该分类下的站点移入：</label>
+                <select id="delCatMoveSelect" class="form-input"></select>
+            </div>
+            <p class="modal-error" id="delCatError"></p>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="delCatCancel">取消</button>
+                <button class="btn-secondary" id="delCatMove">迁移站点并删除</button>
+                <button class="btn-danger" id="delCatAll">删除分类及所有站点</button>
             </div>
         </div>
     </div>

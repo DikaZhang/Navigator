@@ -1260,7 +1260,353 @@ a {
     padding: 9px 12px
   }
 
+}
+
+.security-icon {
+  font-size: 40px
+}
+
+.security-card h4 {
+  font-size: 16px;
+  font-weight: 700
+}
+
+.sec-desc {
+  font-size: 13px;
+  color: var(--text-sub);
+  line-height: 1.6
+}
+
+.sec-status {
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 100px;
+  background: var(--surface-h);
+  border: 1px solid var(--border)
+}
+
+.sec-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%
+}
+
+/* =============================================
+   弹窗
+   ============================================= */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, .6);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition)
+}
+
+.modal-backdrop.show {
+  opacity: 1;
+  pointer-events: all
+}
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px 28px;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: modalIn .3s ease
+}
+
+[data-theme="light"] .modal {
+  background: #ececf8
+}
+
+@keyframes modalIn {
+  from {
+    transform: scale(.95) translateY(10px);
+    opacity: 0
+  }
+
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1
+  }
+}
+
+.modal-icon {
+  font-size: 36px;
+  text-align: center
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center
+}
+
+.modal-desc {
+  font-size: 13px;
+  color: var(--text-sub);
+  text-align: center;
+  line-height: 1.6
+}
+
+.modal-error {
+  font-size: 12px;
+  color: var(--danger);
+  min-height: 16px;
+  text-align: center
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px
+}
+
+/* =============================================
+   Toast
+   ============================================= */
+.toast-wrap {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  pointer-events: none
+}
+
+.toast {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  color: var(--text);
+  font-size: 14px;
+  padding: 10px 22px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .3);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: all .25s ease;
+  white-space: nowrap
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0)
+}
+
+.toast-success {
+  border-color: rgba(52, 211, 153, .3);
+  background: rgba(52, 211, 153, .1);
+  color: #34d399
+}
+
+.toast-error {
+  border-color: rgba(248, 113, 113, .3);
+  background: rgba(248, 113, 113, .1);
+  color: var(--danger)
+}
+
+/* =============================================
+   响应式
+   ============================================= */
+@media(max-width:640px) {
+  .header-inner {
+    padding: 0 16px;
+    gap: 10px
+  }
+
+  .search-hint {
+    display: none !important
+  }
+
+  .main {
+    padding: 0 16px 48px
+  }
+
+  .hero {
+    padding: 36px 0 24px
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px
+  }
+
+  .logo-text {
+    display: none
+  }
+
+  .btn-manage {
+    padding: 9px 12px
+  }
+
   .drawer {
     width: 100vw
   }
+}
+
+/* =========================================
+   Category Add Row
+   ========================================= */
+.cat-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cat-add-row .form-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-add-row .btn-primary {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* =========================================
+   Toggle Switch (Consolidated)
+   ========================================= */
+.toggle-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+}
+
+.toggle-input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--border);
+  transition: .3s;
+  border-radius: 24px;
+}
+
+.toggle-slider:before {
+  position: absolute;
+  content: '';
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #fff;
+  transition: .3s;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.toggle-input:checked+.toggle-slider {
+  background-color: #7c6aff;
+  box-shadow: 0 0 8px rgba(124, 106, 255, 0.4);
+}
+
+.toggle-input:checked+.toggle-slider:before {
+  transform: translateX(20px);
+}
+
+
+/* =========================================
+   Emoji Picker (Redesigned Popover)
+   ========================================= */
+.form-group {
+  position: relative;
+  /* 为弹出层提供定位基准 */
+}
+
+.emoji-picker {
+  display: none;
+  /* 默认隐藏 */
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 210px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  z-index: 100;
+  padding: 12px;
+  background: var(--bg2);
+  border: 1px solid var(--border-h);
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+  max-height: 160px;
+  overflow-y: auto;
+  animation: modalIn 0.2s ease;
+}
+
+[data-theme="light"] .emoji-picker {
+  background: #fff;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.emoji-picker.show {
+  display: grid;
+}
+
+.emoji-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  padding: 6px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.emoji-item:hover {
+  background: var(--surface-h);
+  transform: scale(1.15);
+}
+
+/* 优化选择器滚动条 */
+.emoji-picker::-webkit-scrollbar {
+  width: 5px;
+}
+
+.emoji-picker::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.emoji-picker::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 10px;
+}
+
+.emoji-picker::-webkit-scrollbar-thumb:hover {
+  background: var(--border-h);
 }
